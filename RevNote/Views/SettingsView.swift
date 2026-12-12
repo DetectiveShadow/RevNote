@@ -7,6 +7,9 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppLock.self) private var lock
     @AppStorage("appLockEnabled") private var lockEnabled = false
+    @AppStorage(OdometerNudge.enabledKey) private var odoNudge = true
+    @AppStorage(OdometerNudge.daysKey) private var odoDays = OdometerNudge.defaultDays
+    @AppStorage(OdometerNudge.hourKey) private var odoHour = OdometerNudge.defaultHour
     @AppStorage("iCloudSyncEnabled") private var iCloudSync = true
     @AppStorage("appearance") private var appearance = AppearanceMode.dark.rawValue
     @Query(sort: \ExpensePreset.name) private var presets: [ExpensePreset]
@@ -30,6 +33,25 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                 }
+                Section {
+                    Toggle("Remind Me to Update Mileage", isOn: $odoNudge)
+                    if odoNudge {
+                        Stepper("Every \(odoDays) Days", value: $odoDays, in: 3...60)
+                        Picker("At", selection: $odoHour) {
+                            ForEach(6..<23) { h in
+                                Text(Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: .now)!
+                                        .formatted(date: .omitted, time: .shortened)).tag(h)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Mileage Check-In")
+                } footer: {
+                    Text("If a vehicle's odometer hasn't been updated in this many days, RevNote reminds you to enter it. Logging fuel or a service with the odometer counts as an update.")
+                }
+                .onChange(of: odoNudge) { NotificationManager.shared.rescheduleAll(context) }
+                .onChange(of: odoDays) { NotificationManager.shared.rescheduleAll(context) }
+                .onChange(of: odoHour) { NotificationManager.shared.rescheduleAll(context) }
                 Section {
                     Button {
                         Task {

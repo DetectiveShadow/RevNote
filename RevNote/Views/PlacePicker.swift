@@ -258,6 +258,12 @@ enum RecentPlaces {
             for e in (try? context.fetch(FetchDescriptor<Expense>())) ?? [] where kind == .any || PlaceKind.forExpense(e.category) == kind {
                 add(e.date, e.vendor, e.vendorAddress, e.latitude, e.longitude)
             }
+            if kind == .parts {
+                // Stores used for DIY jobs count as parts stores too.
+                for s in (try? context.fetch(FetchDescriptor<ServiceRecord>())) ?? [] where s.isDIY {
+                    add(s.date, s.vendor.isEmpty ? s.shopName : s.vendor, s.shopAddress, s.latitude, s.longitude)
+                }
+            }
         }
         var seen = Set<String>()
         return dated.sorted { $0.0 > $1.0 }.map(\.1).filter { seen.insert($0.name.lowercased()).inserted }.prefix(6).map { $0 }

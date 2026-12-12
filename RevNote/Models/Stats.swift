@@ -24,7 +24,7 @@ struct LogEntry: Identifiable, Hashable {
 extension ServiceRecord {
     var entry: LogEntry {
         LogEntry(id: persistentModelID, kind: .service, date: date, title: displayTitle, category: category.label,
-                 symbol: category.symbol, amount: totalCost, odometer: odometer, vendor: isDIY ? "DIY" : (vendor.isEmpty ? shopName : vendor),
+                 symbol: category.symbol, amount: totalCost, odometer: odometer, vendor: isDIY ? ((vendor.isEmpty ? shopName : vendor).isEmpty ? "DIY" : "DIY · \(vendor.isEmpty ? shopName : vendor)") : (vendor.isEmpty ? shopName : vendor),
                  notes: notes, vehicleName: vehicle?.displayName ?? "", vehicleID: vehicle?.id,
                  currency: vehicle?.currencyCode ?? "USD", distanceUnit: vehicle?.distanceUnit ?? .miles,
                  attachmentCount: attachments?.count ?? 0, address: shopAddress)

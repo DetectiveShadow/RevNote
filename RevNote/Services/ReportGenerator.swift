@@ -362,8 +362,12 @@ enum ReportGenerator {
                             let n = u.part?.name ?? u.partName
                             return u.quantity == 1 ? n : "\(n) ×\(Fmt.number(u.quantity))"
                         }.filter { !$0.isEmpty }
-                        if svc.isDIY { desc += " (DIY)" }
-                        else {
+                        if svc.isDIY {
+                            desc += " (DIY)"
+                            let store = [svc.vendor, svc.shopName, svc.shopAddress.replacingOccurrences(of: "\n", with: ", ")]
+                                .filter { !$0.isEmpty }
+                            if !store.isEmpty { desc += "\nParts bought at: " + store.joined(separator: " · ") }
+                        } else {
                             // The company is already in the Shop column; add the location and address.
                             let place = [svc.shopName, svc.shopAddress.replacingOccurrences(of: "\n", with: ", ")]
                                 .filter { !$0.isEmpty }

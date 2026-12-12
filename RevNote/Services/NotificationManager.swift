@@ -90,6 +90,22 @@ final class NotificationManager {
                 ideal: cal.date(byAdding: .day, value: -14, to: exp) ?? exp, key: "\(id)-\(Int(exp.timeIntervalSince1970))")
         }
 
+        // Mileage check-in: a nudge to enter the odometer when a vehicle hasn't had a reading for a while,
+        // so mileage-based reminders and dashboard lights stay accurate. Repeats every N days until updated.
+        let d = UserDefaults.standard
+        if d.object(forKey: OdometerNudge.enabledKey) == nil || d.bool(forKey: OdometerNudge.enabledKey) {
+            let days = max(1, d.integer(forKey: OdometerNudge.daysKey) == 0 ? OdometerNudge.defaultDays : d.integer(forKey: OdometerNudge.daysKey))
+            let hour = d.object(forKey: OdometerNudge.hourKey) == nil ? OdometerNudge.defaultHour : d.integer(forKey: OdometerNudge.hourKey)
+            for v in vehicles where !v.isRetired {
+                let last = (v.odometerReadings ?? []).map(\.date).max() ?? v.createdAt
+                if let next = OdometerNudge.nextDate(lastReading: last, everyDays: days, hour: hour, now: now) {
+                    let reading = v.odometer > 0 ? " Last reading: \(Fmt.number(v.odometer)) \(v.distanceUnit.abbr) on \(Fmt.date(last))." : ""
+                    list.append(Pending(id: "odo-\(v.id)", title: "Update \(v.displayName)'s Mileage",
+                                        body: "Enter the current odometer so mileage reminders stay accurate.\(reading)", at: next))
+                }
+            }
+        }
+
         // iOS keeps only 64 pending local notifications per app: keep the soonest.
         center.removeAllPendingNotificationRequests()
         for p in list.sorted(by: { $0.at < $1.at }).prefix(60) {
@@ -157,5 +173,27 @@ final class NotificationManager {
         let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
         center.add(UNNotificationRequest(identifier: id, content: content,
                                          trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+    }
+}
+
+/// Settings and timing for the "update your mileage" reminder.
+enum OdometerNudge {
+    static let enabledKey = "odometerReminderEnabled"
+    static let daysKey = "odometerReminderDays"
+    static let hourKey = "odometerReminderHour"
+    static let defaultDays = 10
+    static let defaultHour = 18
+
+    /// The first `hour`:00 that is a whole multiple of `everyDays` after the last reading and still ahead of `now`.
+    static func nextDate(lastReading: Date, everyDays: Int, hour: Int, now: Date) -> Date? {
+        let cal = Calendar.current
+        var k = 1
+        while k < 400 {
+            guard let day = cal.date(byAdding: .day, value: everyDays * k, to: cal.startOfDay(for: lastReading)),
+                  let at = cal.date(bySettingHour: hour, minute: 0, second: 0, of: day) else { return nil }
+            if at > now.addingTimeInterval(60) { return at }
+            k += 1
+        }
+        return nil
     }
 }

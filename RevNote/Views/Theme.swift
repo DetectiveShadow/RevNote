@@ -44,11 +44,21 @@ extension ServiceCategory {
         switch self {
         case .oilChange: Color(red: 0.96, green: 0.62, blue: 0.20)
         case .tires: Color(red: 0.20, green: 0.78, blue: 0.75)
+        case .alignment: Color(red: 0.25, green: 0.70, blue: 0.85)
         case .brakes: Color(red: 0.95, green: 0.33, blue: 0.33)
+        case .brakeFluid: Color(red: 0.90, green: 0.45, blue: 0.40)
         case .battery: Color(red: 0.35, green: 0.82, blue: 0.40)
         case .inspection: Color(red: 0.40, green: 0.70, blue: 1.0)
         case .fluids: Color(red: 0.30, green: 0.60, blue: 0.95)
+        case .coolant: Color(red: 0.25, green: 0.80, blue: 0.95)
+        case .transmissionFluid: Color(red: 0.85, green: 0.35, blue: 0.45)
+        case .frontDifferential: Color(red: 0.80, green: 0.60, blue: 0.30)
+        case .rearDifferential: Color(red: 0.72, green: 0.52, blue: 0.26)
+        case .transferCase: Color(red: 0.62, green: 0.70, blue: 0.35)
         case .filters: Color(red: 0.55, green: 0.55, blue: 0.95)
+        case .sparkPlugs: Color(red: 0.98, green: 0.75, blue: 0.20)
+        case .serpentineBelt: Color(red: 0.55, green: 0.65, blue: 0.75)
+        case .uJoints: Color(red: 0.85, green: 0.65, blue: 0.35)
         case .wipers: Color(red: 0.98, green: 0.82, blue: 0.25)
         case .repair: Color(red: 0.98, green: 0.50, blue: 0.30)
         case .detailing: Color(red: 0.95, green: 0.45, blue: 0.70)
@@ -419,12 +429,12 @@ struct TelltaleStrip: View {
         let expiries = vehicles.flatMap(\.allDocuments).filter { $0.type != .registration }.compactMap(\.expiryDate)
             + vehicles.compactMap(\.registrationExpiry)
         let docLevel = expiries.map { $0 < .now ? 2 : $0 < soon ? 1 : 0 }.max() ?? -1
-        let covered: Set<ServiceCategory> = [.oilChange, .tires, .brakes, .battery, .inspection]
+        let covered: Set<ServiceCategory> = [.oilChange, .tires, .alignment, .brakes, .brakeFluid, .battery, .inspection]
         let rest = Set(ServiceCategory.allCases).subtracting(covered)
         return [
             Telltale(id: "oil", symbol: "oilcan.fill", label: "OIL", level: level([.oilChange])),
-            Telltale(id: "tires", symbol: "tirepressure", label: "TIRES", level: level([.tires])),
-            Telltale(id: "brakes", symbol: "exclamationmark.brakesignal", label: "BRAKES", level: level([.brakes])),
+            Telltale(id: "tires", symbol: "tirepressure", label: "TIRES", level: level([.tires, .alignment])),
+            Telltale(id: "brakes", symbol: "exclamationmark.brakesignal", label: "BRAKES", level: level([.brakes, .brakeFluid])),
             Telltale(id: "battery", symbol: "minus.plus.batteryblock.fill", label: "BATTERY", level: level([.battery])),
             Telltale(id: "inspect", symbol: "checkmark.seal.fill", label: "INSPECT", level: level([.inspection])),
             Telltale(id: "service", symbol: "wrench.adjustable.fill", label: "SERVICE", level: level(rest)),

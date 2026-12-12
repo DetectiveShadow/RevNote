@@ -37,6 +37,10 @@ See [RESEARCH.md](RESEARCH.md) for the feature research and the name check, and 
 - Retire a vehicle (kept in history, hidden from the active lists) or delete it.
 
 **Log**
+- **Specific service types:** besides oil, tires, brakes and battery, the Add Service grid has Alignment, Brake Fluid, Coolant Flush, Transmission Fluid, Front and Rear Differential Fluid, Transfer Case Fluid, Spark Plugs, Serpentine Belt and U-Joint Greasing, so each resets its own reminder.
+- **DIY jobs:** turning on "Did It Myself" switches the shop fields to "Where Parts Were Bought", with a parts-store finder.
+- **Mods & Upgrades:** aftermarket upgrades (lift, wheels, lights, winch) get their own card on the vehicle page with a count and total, apart from maintenance.
+- **Mileage check-in:** if a vehicle's odometer hasn't been updated in a set number of days (10 by default, at 6 PM), RevNote reminds you to enter it. Change or turn it off in Settings.
 - **Where it happened:** fuel, expense and service entries have a place picker backed by Apple Maps. *Nearby* lists gas stations (or EV chargers), car washes, auto parts stores or repair shops around you, closest first with distance; *Search* finds any business or address by name; *Recent* shows places you've used before. Picking one fills in the name and full address and saves its map location. Nearby needs location "While Using the App" and only checks it while the picker is open; Search and Recent work without location. The address appears in the PDF and CSV exports.
 - Service records: category (oil, tires, brakes, battery and more), cost, parts cost, vendor, odometer, date, notes and parts used from the inventory.
 - Fuel logs: volume, price per unit and total (any two fill in the third), full or partial fill, missed previous fill-up, station. Fuel economy (mpg, L/100 km or mi/kWh) and cost per distance.

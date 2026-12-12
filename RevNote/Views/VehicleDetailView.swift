@@ -35,6 +35,7 @@ struct VehicleDetailView: View {
                     }
                     appointmentsCard
                     maintenanceCard
+                    modsCard
                     timeline
                     odometerChart
                     manageCard
@@ -360,6 +361,57 @@ struct VehicleDetailView: View {
         .rnCard()
     }
 
+    @State private var addingMod = false
+
+    /// Aftermarket upgrades (lift, wheels, lights…), kept apart from maintenance.
+    private var modsCard: some View {
+        let mods = vehicle.allServices.filter { $0.category == .modification }.sorted { $0.date > $1.date }
+        let total = mods.reduce(0) { $0 + $1.totalCost }
+        let currency = vehicle.currencyCode
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label("Mods & Upgrades", systemImage: ServiceCategory.modification.symbol).font(.headline)
+                Spacer()
+                if !mods.isEmpty {
+                    Text("\(mods.count) · \(Fmt.money(total, currency))").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                }
+            }
+            if mods.isEmpty {
+                Text("Track aftermarket upgrades like a lift, wheels and tires, lights or a winch, separately from maintenance.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(mods.prefix(6)) { m in
+                Button { editingEntry = m.entry } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: ServiceCategory.modification.symbol)
+                            .foregroundStyle(ServiceCategory.modification.color)
+                            .frame(width: 34, height: 34)
+                            .background(ServiceCategory.modification.color.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(m.displayTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            let who = m.isDIY ? "DIY" : (m.vendor.isEmpty ? m.shopName : m.vendor)
+                            Text([Fmt.date(m.date), who].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer()
+                        Text(Fmt.money(m.totalCost, currency)).font(.subheadline.weight(.semibold))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            if mods.count > 6 {
+                NavigationLink("See all \(mods.count) mods") { LogListView(fixedVehicle: vehicle, initialKind: .service) }
+                    .font(.subheadline.weight(.semibold))
+            }
+            Button { addingMod = true } label: {
+                Label("Add Mod", systemImage: "plus").font(.subheadline.weight(.semibold))
+            }
+            .sheet(isPresented: $addingMod) { ServiceEditView(preselected: vehicle, initialCategory: .modification) }
+        }
+        .rnCard()
+    }
+
     // MARK: Timeline
 
     private var timeline: some View {
@@ -608,10 +660,15 @@ struct ServiceDetailView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(record.isDIY ? "Done myself" : (record.vendor.isEmpty ? (record.shopName.isEmpty ? "—" : record.shopName) : record.vendor))
                         .font(.system(size: 17, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.7)
-                    if !record.isDIY, !record.vendor.isEmpty, !record.shopName.isEmpty {
+                    if record.isDIY {
+                        let store = [record.vendor, record.shopName].filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !store.isEmpty {
+                            Text("Parts from \(store)").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    } else if !record.vendor.isEmpty, !record.shopName.isEmpty {
                         Text(record.shopName).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
-                    if !record.isDIY, !record.shopAddress.isEmpty {
+                    if !record.shopAddress.isEmpty {
                         if let url = URL(string: "maps://?q=\(record.shopAddress.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") {
                             Link(destination: url) {
                                 Label(record.shopAddress, systemImage: "mappin.and.ellipse").font(.caption).lineLimit(3)

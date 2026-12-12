@@ -160,8 +160,11 @@ struct ScheduleEditView: View {
     static let templates: [(String, ServiceCategory, Int, Double)] = [
         ("Oil Change", .oilChange, 6, 5000), ("Tire Rotation", .tires, 6, 6000),
         ("Brake Inspection", .brakes, 12, 12000), ("Engine Air Filter", .filters, 12, 15000),
-        ("Cabin Air Filter", .filters, 12, 15000), ("Coolant Flush", .fluids, 60, 60000),
-        ("Transmission Fluid", .fluids, 48, 50000), ("Battery Check", .battery, 12, 0),
+        ("Cabin Air Filter", .filters, 12, 15000), ("Coolant Flush", .coolant, 60, 60000),
+        ("Transmission Fluid", .transmissionFluid, 48, 50000), ("Spark Plugs", .sparkPlugs, 0, 60000),
+        ("Front Differential Fluid", .frontDifferential, 48, 40000), ("Rear Differential Fluid", .rearDifferential, 48, 40000),
+        ("Transfer Case Fluid", .transferCase, 72, 60000), ("U-Joint Greasing", .uJoints, 6, 5000),
+        ("Wheel Alignment", .alignment, 24, 0), ("Battery Check", .battery, 12, 0),
         ("State Inspection", .inspection, 12, 0), ("Wiper Blades", .wipers, 12, 0),
     ]
 

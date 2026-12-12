@@ -76,22 +76,26 @@ struct ServiceEditView: View {
                     TextField(partsTotal > 0 ? "Labor / other cost" : "Cost", value: $cost, format: .number).decimalField()
                     Toggle("Did It Myself (DIY)", isOn: $isDIY)
                 }
-                if !isDIY {
-                    Section("Where It Was Done") {
-                        Button { pickingShop = true } label: {
-                            Label(vendor.isEmpty && shopName.isEmpty ? "Find Shop or Service Center" : "Choose a Different Shop",
-                                  systemImage: "mappin.and.ellipse")
-                        }
-                        .sheet(isPresented: $pickingShop) {
-                            PlacePickerView(kind: .service, initialQuery: vendor) { p in
-                                vendor = p.name; shopAddress = p.address; latitude = p.latitude; longitude = p.longitude
-                            }
-                        }
-                        TextField("Company (e.g. dealer or chain)", text: $vendor)
-                        TextField("Shop or location name", text: $shopName)
-                        TextField("Address", text: $shopAddress, axis: .vertical)
-                            .textContentType(.fullStreetAddress)
+                Section {
+                    Button { pickingShop = true } label: {
+                        Label(vendor.isEmpty && shopName.isEmpty
+                                ? (isDIY ? "Find Parts Store" : "Find Shop or Service Center")
+                                : (isDIY ? "Choose a Different Store" : "Choose a Different Shop"),
+                              systemImage: "mappin.and.ellipse")
                     }
+                    .sheet(isPresented: $pickingShop) {
+                        PlacePickerView(kind: isDIY ? .parts : .service, initialQuery: vendor) { p in
+                            vendor = p.name; shopAddress = p.address; latitude = p.latitude; longitude = p.longitude
+                        }
+                    }
+                    TextField(isDIY ? "Store (e.g. AutoZone)" : "Company (e.g. dealer or chain)", text: $vendor)
+                    TextField(isDIY ? "Store location name" : "Shop or location name", text: $shopName)
+                    TextField("Address", text: $shopAddress, axis: .vertical)
+                        .textContentType(.fullStreetAddress)
+                } header: {
+                    Text(isDIY ? "Where Parts Were Bought" : "Where It Was Done")
+                } footer: {
+                    if isDIY { Text("You did the work. Add the store where you bought the parts or supplies, if you like.") }
                 }
                 Section {
                     ForEach(usages.indices, id: \.self) { i in
@@ -206,9 +210,9 @@ struct ServiceEditView: View {
         r.vehicle = vehicle
         r.category = category; r.title = title; r.date = date
         r.odometer = odometer ?? 0; r.cost = cost ?? 0
-        r.isDIY = isDIY; r.vendor = isDIY ? "" : vendor; r.notes = notes
-        r.shopName = isDIY ? "" : shopName; r.shopAddress = isDIY ? "" : shopAddress
-        r.latitude = isDIY ? 0 : latitude; r.longitude = isDIY ? 0 : longitude
+        r.isDIY = isDIY; r.vendor = vendor; r.notes = notes
+        r.shopName = shopName; r.shopAddress = shopAddress
+        r.latitude = latitude; r.longitude = longitude
         DraftAttachment.sync(drafts, current: r.attachments ?? [], context: context) { $0.service = r }
 
         // Parts: give back old quantities, then take the new ones.

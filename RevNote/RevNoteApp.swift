@@ -23,6 +23,7 @@ struct RevNoteApp: App {
         }
         DefaultPresets.installIfNeeded(context)
         OwnerUpdates.applyRubiconPurchase(context)
+        OwnerUpdates.refineScheduleCategories(context)
     }
 
     /// iCloud sync when the app has the CloudKit entitlement and a signed-in account;

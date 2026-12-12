@@ -91,7 +91,9 @@ enum FuelGrade: String, CaseIterable, Codable, Identifiable {
 }
 
 enum ServiceCategory: String, CaseIterable, Codable, Identifiable {
-    case oilChange, tires, brakes, battery, inspection, fluids, filters, wipers, repair, detailing, modification, other
+    case oilChange, tires, alignment, brakes, brakeFluid, battery, inspection
+    case fluids, coolant, transmissionFluid, frontDifferential, rearDifferential, transferCase
+    case filters, sparkPlugs, serpentineBelt, uJoints, wipers, repair, detailing, modification, other
     var id: String { rawValue }
 
     /// Types offered when adding something new. Car washes and detailing are logged as expenses
@@ -103,11 +105,21 @@ enum ServiceCategory: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .oilChange: "Oil Change"
         case .tires: "Tires & Rotation"
+        case .alignment: "Alignment"
         case .brakes: "Brakes"
+        case .brakeFluid: "Brake Fluid"
         case .battery: "Battery"
         case .inspection: "Inspection"
-        case .fluids: "Fluids"
+        case .fluids: "Other Fluids"
+        case .coolant: "Coolant Flush"
+        case .transmissionFluid: "Transmission Fluid"
+        case .frontDifferential: "Front Differential Fluid"
+        case .rearDifferential: "Rear Differential Fluid"
+        case .transferCase: "Transfer Case Fluid"
         case .filters: "Filters"
+        case .sparkPlugs: "Spark Plugs"
+        case .serpentineBelt: "Serpentine Belt"
+        case .uJoints: "U-Joint Greasing"
         case .wipers: "Wipers & Lights"
         case .repair: "Repair"
         case .detailing: "Detailing"
@@ -119,11 +131,21 @@ enum ServiceCategory: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .oilChange: "drop.fill"
         case .tires: "circle.circle"
+        case .alignment: "steeringwheel"
         case .brakes: "exclamationmark.octagon"
+        case .brakeFluid: "drop.circle"
         case .battery: "minus.plus.batteryblock"
         case .inspection: "checkmark.seal"
         case .fluids: "drop.triangle"
+        case .coolant: "thermometer.medium"
+        case .transmissionFluid: "gearshape.2"
+        case .frontDifferential: "gearshape"
+        case .rearDifferential: "gearshape.fill"
+        case .transferCase: "gearshape.arrow.triangle.2.circlepath"
         case .filters: "aqi.medium"
+        case .sparkPlugs: "bolt.fill"
+        case .serpentineBelt: "arrow.triangle.2.circlepath"
+        case .uJoints: "oilcan.fill"
         case .wipers: "lightbulb"
         case .repair: "wrench.adjustable"
         case .detailing: "sparkles"
