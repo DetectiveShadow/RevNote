@@ -53,4 +53,43 @@ enum OwnerUpdates {
         try? context.save()
         UserDefaults.standard.set(true, forKey: key)
     }
+
+    /// Vehicles added before RevNote recognized their spelling (e.g. "Rav 4 Hybrid") get their factory plan now.
+    static func applyMissingFactoryPlans(_ context: ModelContext) {
+        for v in (try? context.fetch(FetchDescriptor<Vehicle>())) ?? []
+        where v.factoryProfileID.isEmpty && v.allSchedules.isEmpty && !v.isRetired {
+            if let p = FactoryCatalog.profile(for: v) { FactoryPlanner.apply(p, to: v, context: context) }
+        }
+        try? context.save()
+    }
+
+    /// Saves the RAV4 Hybrid's guides (and the owner's manual its VIN picks) into Docs once, for offline use.
+    /// Tries again on the next launch if a download fails.
+    @MainActor static func downloadRAV4Guides(_ context: ModelContext) async {
+        let key = "ownerUpdate.rav4Guides.v1"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        let profile = FactoryCatalog.rav4Hybrid2024
+        let vehicles = ((try? context.fetch(FetchDescriptor<Vehicle>())) ?? []).filter { $0.factoryProfileID == profile.id }
+        guard !vehicles.isEmpty else { return }
+        let downloads = ManualDownloads()
+        for v in vehicles {
+            let pick = profile.manual(forVIN: v.vin)
+            for m in profile.manuals where (m == pick || !m.isOwnersManual) && !v.allDocuments.contains(where: { $0.sourceURL == m.url }) {
+                await downloads.download(m, for: v, context: context)
+            }
+        }
+        if downloads.errors.isEmpty { UserDefaults.standard.set(true, forKey: key) }
+    }
+
+    /// Launch option `-extendedWarranty <factory plan id>:<years>:<miles>`, so personal terms never live in the code.
+    static func applyExtendedWarrantyArgument(_ args: [String], _ context: ModelContext) {
+        guard let i = args.firstIndex(of: "-extendedWarranty"), args.indices.contains(i + 1) else { return }
+        let parts = args[i + 1].split(separator: ":").map(String.init)
+        guard parts.count == 3, let years = Int(parts[1]), let miles = Double(parts[2]) else { return }
+        let matches = ((try? context.fetch(FetchDescriptor<Vehicle>())) ?? []).filter { $0.factoryProfileID == parts[0] }
+        guard matches.count == 1, let v = matches.first, v.extendedWarranty == nil else { return }
+        v.extendedWarrantyYears = years
+        v.extendedWarrantyMiles = miles
+        try? context.save()
+    }
 }

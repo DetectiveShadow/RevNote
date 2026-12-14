@@ -57,13 +57,14 @@ struct VehicleDocsList: View {
     @State private var editingDoc: VehicleDocument?
     @State private var showingCard: VehicleDocument?
     @State private var addingInsurance = false
+    @State private var switchingInsurer = false
     @State private var addingDocument: DocumentType?
     @State private var previewURL: URL?
     @State private var downloads = ManualDownloads()
 
-    private var insurance: [VehicleDocument] {
-        vehicle.allDocuments.filter { $0.type == .insurance }.sorted { ($0.expiryDate ?? .distantFuture) > ($1.expiryDate ?? .distantFuture) }
-    }
+    /// The card in force first, then any renewal that hasn't started yet.
+    private var insurance: [VehicleDocument] { vehicle.insuranceCards.filter { !$0.isPastInsurance }.reversed() }
+    private var pastInsurance: [VehicleDocument] { vehicle.insuranceCards.filter(\.isPastInsurance) }
     private var others: [VehicleDocument] {
         vehicle.allDocuments.filter { $0.type != .insurance && $0.sourceURL.isEmpty }.sorted { $0.createdAt > $1.createdAt }
     }
@@ -87,16 +88,36 @@ struct VehicleDocsList: View {
                     Button { addingInsurance = true } label: {
                         Label("Add Insurance Card", systemImage: "plus.rectangle.on.rectangle")
                     }
+                } else {
+                    Menu {
+                        ForEach(insurance) { d in
+                            Button { editingInsurance = d } label: {
+                                Label(insurance.count > 1 ? "Edit \(d.title) (\(Fmt.date(d.insuranceStart)))" : "Edit This Card", systemImage: "pencil")
+                            }
+                        }
+                        Button { addingInsurance = true } label: { Label("Add Renewal", systemImage: "arrow.clockwise") }
+                        Button { switchingInsurer = true } label: { Label("New Insurance Company", systemImage: "arrow.left.arrow.right") }
+                    } label: {
+                        Label("Update Insurance", systemImage: "square.and.pencil")
+                    }
+                }
+                if !pastInsurance.isEmpty {
+                    DisclosureGroup("Past Cards (\(pastInsurance.count))") {
+                        ForEach(pastInsurance) { d in
+                            Button { editingInsurance = d } label: { DocumentRow(document: d) }
+                        }
+                        .onDelete { idx in idx.map { pastInsurance[$0] }.forEach(context.delete) }
+                    }
                 }
             } header: {
                 Text("Insurance")
             } footer: {
-                if !insurance.isEmpty { Text("Tap a card to show it full screen, for example at a traffic stop. Touch and hold to edit.") }
+                if !insurance.isEmpty { Text("Tap a card to show it full screen, for example at a traffic stop. A renewal or new company replaces the old card, which moves to Past Cards.") }
             }
 
             if let profile = FactoryCatalog.profile(for: vehicle) {
                 Section {
-                    ForEach(sortedManuals(profile)) { m in
+                    ForEach(profile.manuals(for: vehicle)) { m in
                         ManualRow(manual: m, vehicle: vehicle, matchesVIN: profile.manual(forVIN: vehicle.vin) == m,
                                   downloads: downloads, open: open)
                     }
@@ -134,21 +155,28 @@ struct VehicleDocsList: View {
         .scrollContentBackground(.hidden)
         .sheet(item: $editingInsurance) { InsuranceCardEditView(document: $0, vehicle: vehicle) }
         .sheet(isPresented: $addingInsurance) { InsuranceCardEditView(document: nil, vehicle: vehicle) }
+        .sheet(isPresented: $switchingInsurer) { InsuranceCardEditView(document: nil, vehicle: vehicle, startBlank: true) }
         .sheet(item: $editingDoc) { DocumentEditView(document: $0, vehicle: vehicle) }
         .sheet(item: $addingDocument) { DocumentEditView(document: nil, vehicle: vehicle, initialType: $0) }
         .fullScreenCover(item: $showingCard) { InsuranceCardFullScreen(document: $0, vehicle: vehicle) }
         .quickLookPreview($previewURL)
     }
 
-    private func sortedManuals(_ p: FactoryProfile) -> [FactoryManual] {
-        guard let pick = p.manual(forVIN: vehicle.vin) else { return p.manuals }
-        // When the VIN decides the edition, show only that one plus the warranty guide.
-        return p.manuals.filter { $0 == pick || $0.isWarrantyGuide }
-    }
+    private func open(_ doc: VehicleDocument) { previewURL = doc.previewFile() }
+}
 
-    private func open(_ doc: VehicleDocument) {
-        guard let a = doc.attachments?.first else { return }
-        previewURL = AttachmentsSection.writeTemp(DraftAttachment(existing: a))
+extension FactoryProfile {
+    /// When the VIN decides the edition, only that owner's manual plus the booklets.
+    func manuals(for vehicle: Vehicle) -> [FactoryManual] {
+        guard let pick = manual(forVIN: vehicle.vin) else { return manuals }
+        return manuals.filter { $0 == pick || !$0.isOwnersManual }
+    }
+}
+
+extension VehicleDocument {
+    /// A temporary copy of the first attachment for Quick Look.
+    func previewFile() -> URL? {
+        attachments?.first.flatMap { AttachmentsSection.writeTemp(DraftAttachment(existing: $0)) }
     }
 }
 
@@ -218,7 +246,7 @@ struct ManualRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: manual.isWarrantyGuide ? "checkmark.shield" : "book.closed.fill")
+            Image(systemName: manual.isWarrantyGuide ? "checkmark.shield" : manual.isQuickGuide ? "bolt.fill" : "book.closed.fill")
                 .font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(manual.title).font(.subheadline.weight(.semibold))
@@ -325,6 +353,7 @@ struct InsuranceCardFullScreen: View {
     let vehicle: Vehicle
     @Environment(\.dismiss) private var dismiss
     @State private var previewURL: URL?
+    @State private var editing = false
 
     var body: some View {
         NavigationStack {
@@ -356,7 +385,11 @@ struct InsuranceCardFullScreen: View {
             .background(Theme.bg)
             .navigationTitle("Insurance Card")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Edit") { editing = true } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .sheet(isPresented: $editing) { InsuranceCardEditView(document: document, vehicle: vehicle) }
             .quickLookPreview($previewURL)
             .onAppear { UIScreen.main.brightness = max(UIScreen.main.brightness, 0.8) }
         }
@@ -366,6 +399,8 @@ struct InsuranceCardFullScreen: View {
 struct InsuranceCardEditView: View {
     let document: VehicleDocument?
     let vehicle: Vehicle
+    /// A new company: don't carry over the last card's details.
+    var startBlank = false
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @State private var insurer = ""
@@ -408,7 +443,7 @@ struct InsuranceCardEditView: View {
                     effective = d.effectiveDate ?? d.createdAt; expiry = d.expiryDate ?? expiry
                     remind = d.remindBeforeExpiry; phone = d.claimsPhone; notes = d.notes
                     drafts = (d.attachments ?? []).map(DraftAttachment.init(existing:))
-                } else if let last = vehicle.allDocuments.filter({ $0.type == .insurance }).max(by: { $0.createdAt < $1.createdAt }) {
+                } else if !startBlank, let last = vehicle.insuranceCards.first {
                     // Renewals usually keep the same company and policy number.
                     insurer = last.insurer; policy = last.policyNumber; phone = last.claimsPhone
                     if let e = last.expiryDate { effective = e; expiry = Calendar.current.date(byAdding: .month, value: 6, to: e)! }

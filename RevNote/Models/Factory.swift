@@ -15,6 +15,9 @@ struct FactoryManual: Identifiable, Hashable {
     /// VIN prefixes that pick this edition automatically.
     var vinPrefixes: [String] = []
     var isWarrantyGuide = false
+    var isQuickGuide = false
+    /// The full owner's manual, as opposed to a booklet that covers every build.
+    var isOwnersManual: Bool { !isWarrantyGuide && !isQuickGuide }
 }
 
 struct WarrantyTerm: Identifiable, Hashable {
@@ -25,9 +28,17 @@ struct WarrantyTerm: Identifiable, Hashable {
     let miles: Double
     let covers: String
     var note: String = ""
+    /// When coverage doesn't count from the in-service date and 0 miles.
+    var startDate: Date?
+    var startMiles: Double = 0
+    var deductible: String?
+
+    /// For sentences that add the word "warranty" themselves.
+    var shortName: String { name.hasSuffix(" warranty") ? String(name.dropLast(9)) : name }
 
     var label: String {
-        miles > 0 ? "\(years) yr / \(Fmt.number(miles)) mi" : "\(years) yr / unlimited mi"
+        if years == 0 { return "\(Fmt.number(miles)) mi" }
+        return miles > 0 ? "\(years) yr / \(Fmt.number(miles)) mi" : "\(years) yr / unlimited mi"
     }
 }
 
@@ -108,7 +119,7 @@ struct FactoryProfile: Identifiable, Hashable {
     func manual(forVIN vin: String) -> FactoryManual? {
         let v = vin.uppercased().trimmingCharacters(in: .whitespaces)
         guard !v.isEmpty else { return nil }
-        let owners = manuals.filter { !$0.isWarrantyGuide && $0.vinPrefixes.contains { v.hasPrefix($0) } }
+        let owners = manuals.filter { $0.isOwnersManual && $0.vinPrefixes.contains { v.hasPrefix($0) } }
         return owners.count == 1 ? owners.first : nil
     }
 }
@@ -120,7 +131,8 @@ enum FactoryCatalog {
 
     /// Best match for a vehicle's make, model, trim and year.
     static func match(make: String, model: String, trim: String, name: String = "", year: Int) -> FactoryProfile? {
-        let hay = "\(model) \(trim) \(name)".lowercased()
+        // Ignore spaces and punctuation, so "Rav 4", "RAV-4" and "RAV4" all match.
+        let hay = "\(model) \(trim) \(name)".lowercased().filter { $0.isLetter || $0.isNumber }
         let mk = make.lowercased().trimmingCharacters(in: .whitespaces)
         return all.first { p in
             p.years.contains(year) && mk == p.make.lowercased()
@@ -212,7 +224,7 @@ enum FactoryCatalog {
         milestoneStep: 5_000,
         summary: "Toyota schedules a visit every 5,000 miles or 6 months, whichever comes first. Oil changes are every 10,000 miles or 12 months with the recommended 0W-16 synthetic oil.",
         manuals: [
-            FactoryManual(title: "2024 RAV4 Hybrid Owner's Manual (Japan-built)",
+            FactoryManual(title: "2024 RAV4 Hybrid Owner's Manual (Japan-Built)",
                           appliesTo: "Built in Japan: VIN starts with J",
                           url: "https://assets.sipb.toyota.com/publications/en/om-s/OM42F52U/pdf/OM42F52U.pdf",
                           megabytes: 20.2, vinPrefixes: ["J"]),
@@ -220,7 +232,7 @@ enum FactoryCatalog {
                           appliesTo: "Built in Canada (VIN starts with 2) through June 2024",
                           url: "https://assets.sipb.toyota.com/publications/en/om-s/OM0R149U/pdf/OM0R149U.pdf",
                           megabytes: 20.2),
-            FactoryManual(title: "2024 RAV4 Hybrid Owner's Manual (Canada-built, from July 2024)",
+            FactoryManual(title: "2024 RAV4 Hybrid Owner's Manual (Canada-Built, From July 2024)",
                           appliesTo: "Built in Canada (VIN starts with 2) from July 2024",
                           url: "https://assets.sipb.toyota.com/publications/en/om-s/OM0R071U/pdf/OM0R071U.pdf",
                           megabytes: 20.4),
@@ -228,6 +240,10 @@ enum FactoryCatalog {
                           appliesTo: "All 2024 RAV4 Hybrids (U.S.)",
                           url: "https://assets.sipb.toyota.com/publications/en/omms-s/T-MMS-24RAV4HV/pdf/T-MMS-24RAV4HV.pdf",
                           megabytes: 1.6, isWarrantyGuide: true),
+            FactoryManual(title: "2024 RAV4 Quick Reference Guide",
+                          appliesTo: "All 2024 RAV4 and RAV4 Hybrids: controls, warning lights and features at a glance",
+                          url: "https://assets.sipb.toyota.com/publications/en/om-s/OM24V1QRG/pdf/OM24V1QRG.pdf",
+                          megabytes: 7.3, isQuickGuide: true),
         ],
         warranties: [
             WarrantyTerm(name: "Basic warranty", years: 3, miles: 36_000, covers: "Defects in Toyota-supplied parts.",
@@ -282,8 +298,8 @@ struct WarrantyStatus {
     init(term: WarrantyTerm, vehicle: Vehicle) {
         self.term = term
         odometer = vehicle.odometer
-        endDate = vehicle.warrantyStart.flatMap { Calendar.current.date(byAdding: .year, value: term.years, to: $0) }
-        endMiles = term.miles > 0 ? term.miles : nil
+        endDate = term.years == 0 ? nil : (term.startDate ?? vehicle.warrantyStart).flatMap { Calendar.current.date(byAdding: .year, value: term.years, to: $0) }
+        endMiles = term.miles > 0 ? term.startMiles + term.miles : nil
     }
 
     var isExpired: Bool {
@@ -305,7 +321,7 @@ struct WarrantyStatus {
             let start = Calendar.current.date(byAdding: .year, value: -term.years, to: d)!
             u = max(u, Date.now.timeIntervalSince(start) / d.timeIntervalSince(start))
         }
-        if let m = endMiles { u = max(u, odometer / m) }
+        if let m = endMiles { u = max(u, (odometer - term.startMiles) / (m - term.startMiles)) }
         return min(max(u, 0), 1)
     }
     var remainingText: String {
@@ -313,6 +329,7 @@ struct WarrantyStatus {
         var parts: [String] = []
         if let m = endMiles { parts.append("\(Fmt.number(m - odometer)) mi left") }
         if let d = endDate { parts.append("until \(Fmt.date(d))") }
-        return parts.isEmpty ? "Add the in-service date" : parts.joined(separator: " · ")
+        if endDate == nil, term.years > 0 { parts.append("add the in-service date to track time") }
+        return parts.joined(separator: " · ")
     }
 }

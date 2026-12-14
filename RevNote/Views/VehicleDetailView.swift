@@ -33,6 +33,9 @@ struct VehicleDetailView: View {
                     if let p = FactoryCatalog.profile(for: vehicle) {
                         FactoryPlanLink(vehicle: vehicle, profile: p).buttonStyle(.plain).rnCard(padding: 14, radius: 18)
                     }
+                    if let term = vehicle.extendedWarranty {
+                        WarrantyRow(status: WarrantyStatus(term: term, vehicle: vehicle)).rnCard()
+                    }
                     appointmentsCard
                     maintenanceCard
                     modsCard

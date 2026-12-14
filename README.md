@@ -50,6 +50,8 @@ See [RESEARCH.md](RESEARCH.md) for the feature research and the name check, and 
 - Search, filter by type and vehicle, swipe to delete.
 
 **Service tab: appointments, reminders and factory plans**
+- **One vehicle at a time:** tap a vehicle at the top to see only its information, split into Plan (appointments, service plan, reminders), Warranty and Manuals (plus document expirations).
+- **Extended warranty:** Service → vehicle → Warranty → Add Extended Warranty. Set years, miles, deductible and contract details, and whether it counts from when the vehicle was new or from when the plan started. It's tracked and alerted like the factory warranties, and included in backups.
 - **Appointments:** book a shop or dealer visit with date and time, service type, shop, address, phone and notes. They show on the Dashboard (cluster and Appointments card), the vehicle screen and the Service tab. Notifications go out the evening before (6 PM) and again before you go (choose the lead time, or 7 AM that morning). "Done: log this service" opens a pre-filled service entry.
 - **Factory maintenance plans** for the 2025 Jeep Wrangler 4xe and the 2024 Toyota RAV4 Hybrid, taken from the manufacturers' own schedules: a mileage chart (every 10,000 mi for the Jeep, every 5,000 mi for the RAV4), each item's interval, a Severe use switch (off-road, towing, dust, short trips) and "Add plan to my reminders". A vehicle is matched by make, model and year when you add or edit it, and the plan is added to its reminders automatically.
 - **Warranty tracking:** every factory warranty (basic, powertrain, hybrid battery, emissions, rust-through) with a bar for time and miles used. Set the in-service date (the day the car was first sold) on the plan screen. RevNote warns 60 days before a warranty's date ends and when you come within 1,000 mi of its mileage limit, and the Dashboard lists warranties ending soon.
@@ -58,8 +60,8 @@ See [RESEARCH.md](RESEARCH.md) for the feature research and the name check, and 
 - "Send a test notification" in Settings shows what a reminder looks like.
 
 **Docs tab**
-- **Insurance cards:** insurer, policy number, effective and expiry dates, claims phone, and front and back photos. Shown as a card; tap to show it full screen (for example at a traffic stop), touch and hold to edit. Reminder 14 days before it expires.
-- **Owner's manual and warranty booklet:** the official PDFs for matched vehicles download with one tap, are saved in the app and work offline. The RAV4 has three manual editions (Japan-built, and Canada-built before and after July 2024); entering the VIN picks the right one.
+- **Insurance cards:** insurer, policy number, effective and expiry dates, claims phone, and front and back photos. Shown as a card; tap to show it full screen (for example at a traffic stop), with an Edit button there. **Update Insurance** under the card edits it, adds a renewal, or starts a new company. The replaced card moves to Past Cards and stops triggering alerts. Reminder 14 days before the current one expires.
+- **Owner's manual and warranty booklet:** the official PDFs for matched vehicles download with one tap, are saved in the app and work offline. The RAV4 has three manual editions (Japan-built, and Canada-built before and after July 2024); entering the VIN picks the right one. It also has the 2024 Quick Reference Guide.
 - Other documents (registration, title, inspection and more) with expiry reminders 14 days before. You can add your own PDF from Files.
 
 **Dashboard**

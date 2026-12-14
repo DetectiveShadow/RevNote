@@ -16,6 +16,9 @@ struct GarageView: View {
                     ForEach(active) { v in
                         NavigationLink(value: v) { VehicleRow(vehicle: v) }
                     }
+                    if !vehicles.isEmpty {
+                        Button { showAdd = true } label: { Label("Add Vehicle", systemImage: "plus") }
+                    }
                 }
                 if !retired.isEmpty {
                     Section("Retired") {
@@ -194,6 +197,9 @@ struct VehicleEditView: View {
                                 .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                         }
                     }
+                }
+                if let vehicle {
+                    Section("Extended Warranty") { ExtendedWarrantyButton(vehicle: vehicle) }
                 }
                 Section("Specs") {
                     TextField("Engine", text: $engine)

@@ -251,7 +251,7 @@ struct DashboardView: View {
 
     private var warrantyAlerts: [(Vehicle, WarrantyStatus)] {
         scope.flatMap { v in
-            (FactoryCatalog.profile(for: v)?.warranties ?? []).map { (v, WarrantyStatus(term: $0, vehicle: v)) }
+            v.warrantyTerms.map { (v, WarrantyStatus(term: $0, vehicle: v)) }
                 .filter { $0.1.isEndingSoon }
         }
     }
@@ -462,7 +462,7 @@ struct InstrumentCluster: View {
         let soon = cal.date(byAdding: .day, value: 30, to: .now) ?? .now
         func expiry(_ d: Date) -> String { d < .now ? "expired \(Fmt.date(d))" : "expires \(Fmt.date(d))" }
         for v in vehicles {
-            for doc in v.allDocuments where doc.type != .registration {
+            for doc in v.documentsToWatch where doc.type != .registration {
                 guard let d = doc.expiryDate, d < soon else { continue }
                 items.append(AttentionItem(id: "d-\(doc.id)", overdue: d < .now, symbol: "doc.text.fill",
                                            title: doc.title.isEmpty ? doc.type.label : doc.title,
@@ -472,11 +472,11 @@ struct InstrumentCluster: View {
                 items.append(AttentionItem(id: "r-\(v.id)", overdue: d < .now, symbol: "doc.text.fill",
                                            title: "Registration", detail: name(v) + expiry(d)))
             }
-            for term in FactoryCatalog.profile(for: v)?.warranties ?? [] {
+            for term in v.warrantyTerms {
                 let w = WarrantyStatus(term: term, vehicle: v)
                 if w.isEndingSoon {
                     items.append(AttentionItem(id: "w-\(v.id)-\(term.id)", overdue: false, symbol: "checkmark.shield.fill",
-                                               title: "\(term.name) Warranty Ending", detail: name(v) + w.remainingText))
+                                               title: "\(term.shortName) Warranty Ending", detail: name(v) + w.remainingText))
                 }
             }
         }

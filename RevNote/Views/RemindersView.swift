@@ -1,95 +1,170 @@
 import SwiftUI
 import SwiftData
+import QuickLook
 
+/// The Service tab: one vehicle at a time, with its appointments, plan, reminders, warranty and manuals.
 struct RemindersView: View {
-    @Query private var schedules: [MaintenanceSchedule]
-    @Query private var documents: [VehicleDocument]
     @Query(filter: #Predicate<Vehicle> { !$0.isRetired }, sort: \Vehicle.createdAt) private var vehicles: [Vehicle]
-    @Query(sort: \Appointment.date) private var appointments: [Appointment]
+    @State private var selectedID: UUID?
+    @State private var page = Page.plan
+
+    enum Page: String, CaseIterable { case plan = "Plan", warranty = "Warranty", manuals = "Manuals" }
     @State private var notificationsAllowed: Bool?
     @State private var booking = false
     @State private var editingAppointment: Appointment?
+    @State private var downloads = ManualDownloads()
+    @State private var previewURL: URL?
+
+    private var vehicle: Vehicle? { vehicles.first { $0.id == selectedID } ?? vehicles.first }
 
     var body: some View {
         NavigationStack {
-            List {
-                if notificationsAllowed == false {
-                    Section {
-                        Label("Notifications are off. Turn them on in Settings to get reminders.", systemImage: "bell.slash")
-                            .font(.footnote)
-                    }
-                }
-                let upcoming = appointments.filter { $0.isUpcoming && !($0.vehicle?.isRetired ?? true) }
-                Section {
-                    ForEach(upcoming) { a in
-                        Button { editingAppointment = a } label: { AppointmentRow(appointment: a, showVehicle: vehicles.count > 1) }
-                            .buttonStyle(.plain)
-                    }
-                    if !vehicles.isEmpty {
-                        Button { booking = true } label: { Label("Book an Appointment", systemImage: "calendar.badge.plus") }
-                    }
-                } header: {
-                    Text("Appointments")
-                } footer: {
-                    if upcoming.isEmpty && !vehicles.isEmpty { Text("Booked a shop or dealer visit? Add it here to see it on the dashboard and get a reminder.") }
-                }
-                let plans = vehicles.compactMap { v in FactoryCatalog.profile(for: v).map { (v, $0) } }
-                if !plans.isEmpty {
-                    Section("Factory Maintenance Plans") {
-                        ForEach(plans, id: \.0.id) { v, p in FactoryPlanLink(vehicle: v, profile: p) }
-                    }
-                }
-                let active = schedules.filter { !($0.vehicle?.isRetired ?? true) }
-                ForEach([MaintenanceSchedule.Status.overdue, .dueSoon, .ok], id: \.self) { status in
-                    let items = active.filter { $0.status == status }.sorted { ($0.nextDate ?? .distantFuture) < ($1.nextDate ?? .distantFuture) }
-                    if !items.isEmpty {
-                        Section(status == .overdue ? "Overdue Maintenance" : status == .dueSoon ? "Maintenance Due Soon" : "Upcoming Maintenance") {
-                            ForEach(items) { s in
-                                NavigationLink { ScheduleEditView(schedule: s, vehicle: s.vehicle!) } label: {
-                                    ScheduleRow(schedule: s, showVehicle: true)
-                                }
-                            }
-                        }
-                    }
-                }
-                let expiring = documents.filter { $0.expiryDate != nil }.sorted { $0.expiryDate! < $1.expiryDate! }
-                if !expiring.isEmpty {
-                    Section("Document Expiry") {
-                        ForEach(expiring) { d in
-                            HStack {
-                                Image(systemName: d.type.symbol).foregroundStyle(.tint).frame(width: 28)
-                                VStack(alignment: .leading) {
-                                    Text(d.title.isEmpty ? d.type.label : d.title)
-                                    Text(d.vehicle?.displayName ?? "").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                let exp = d.expiryDate!
-                                Text(exp < .now ? "Expired" : Fmt.date(exp))
-                                    .font(.caption).foregroundStyle(exp < .now ? .red : .secondary)
-                            }
-                        }
-                    }
-                }
-                if !vehicles.isEmpty {
-                    Section {
-                        ForEach(vehicles) { v in
-                            NavigationLink { ScheduleEditView(schedule: nil, vehicle: v) } label: {
-                                Label("New Schedule for \(v.displayName)", systemImage: "plus")
-                            }
-                        }
-                    }
-                }
-            }
-            .overlay {
-                if schedules.isEmpty && documents.isEmpty && vehicles.isEmpty {
-                    EmptyStateView(title: "No Reminders", message: vehicles.isEmpty ? "Add a vehicle first." : "Create maintenance schedules by date or mileage.", symbol: "bell")
+            Group {
+                if let v = vehicle {
+                    list(v)
+                } else {
+                    EmptyStateView(title: "No Reminders", message: "Add a vehicle first.", symbol: "bell")
                 }
             }
             .navigationTitle("Service")
-            .sheet(isPresented: $booking) { AppointmentEditView(appointment: nil) }
+            .sheet(isPresented: $booking) { AppointmentEditView(appointment: nil, preselected: vehicle) }
             .sheet(item: $editingAppointment) { AppointmentEditView(appointment: $0) }
+            .quickLookPreview($previewURL)
             .task {
                 notificationsAllowed = await NotificationManager.shared.requestAuthorization()
+            }
+        }
+    }
+
+    private func list(_ v: Vehicle) -> some View {
+        List {
+            Section {
+                VStack(spacing: 14) {
+                    if vehicles.count > 1 { chips }
+                    Picker("Show", selection: $page) {
+                        ForEach(Page.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                }
+            }
+            .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            if notificationsAllowed == false {
+                Section {
+                    Label("Notifications are off. Turn them on in Settings to get reminders.", systemImage: "bell.slash")
+                        .font(.footnote)
+                }
+            }
+            let profile = FactoryCatalog.profile(for: v)
+            switch page {
+            case .plan:
+                appointmentsSection(v)
+                if let profile {
+                    Section("Service Plan") { FactoryPlanLink(vehicle: v, profile: profile) }
+                }
+                maintenanceSections(v)
+                Section {
+                    NavigationLink { ScheduleEditView(schedule: nil, vehicle: v) } label: {
+                        Label("New Reminder", systemImage: "plus")
+                    }
+                }
+            case .warranty:
+                warrantySection(v)
+            case .manuals:
+                if let profile {
+                    manualsSection(v, profile)
+                } else {
+                    Section("Manuals & Guides") {
+                        Text("No factory manuals for this vehicle. Add your own PDF in the Docs tab.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+                expirySection(v)
+            }
+        }
+        .id(v.id)
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                ForEach(vehicles) { v in
+                    FilterChip(title: v.displayName, selected: vehicle?.id == v.id) { selectedID = v.id }
+                }
+            }
+        }
+    }
+
+    private func appointmentsSection(_ v: Vehicle) -> some View {
+        let upcoming = (v.appointments ?? []).filter(\.isUpcoming).sorted { $0.date < $1.date }
+        return Section {
+            ForEach(upcoming) { a in
+                Button { editingAppointment = a } label: { AppointmentRow(appointment: a, showVehicle: false) }
+                    .buttonStyle(.plain)
+            }
+            Button { booking = true } label: { Label("Book an Appointment", systemImage: "calendar.badge.plus") }
+        } header: {
+            Text("Appointments")
+        } footer: {
+            if upcoming.isEmpty { Text("Booked a shop or dealer visit? Add it here to see it on the dashboard and get a reminder.") }
+        }
+    }
+
+    private func maintenanceSections(_ v: Vehicle) -> some View {
+        ForEach([MaintenanceSchedule.Status.overdue, .dueSoon, .ok], id: \.self) { status in
+            let items = v.allSchedules.filter { $0.status == status }
+                .sorted { ($0.nextDate ?? .distantFuture) < ($1.nextDate ?? .distantFuture) }
+            if !items.isEmpty {
+                Section(status == .overdue ? "Overdue Maintenance" : status == .dueSoon ? "Maintenance Due Soon" : "Upcoming Maintenance") {
+                    ForEach(items) { s in
+                        NavigationLink { ScheduleEditView(schedule: s, vehicle: v) } label: { ScheduleRow(schedule: s) }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func warrantySection(_ v: Vehicle) -> some View {
+        let all = v.warrantyTerms.map { WarrantyStatus(term: $0, vehicle: v) }
+        let ended = all.filter(\.isExpired)
+        Section { ExtendedWarrantyButton(vehicle: v) } footer: {
+            if v.extendedWarranty == nil { Text("Bought extra coverage? Add its years, miles and deductible to track it here.") }
+        }
+        if !all.isEmpty {
+            Section("Warranty") {
+                ForEach(all.filter { !$0.isExpired }, id: \.term.id) { WarrantyRow(status: $0) }
+                if !ended.isEmpty {
+                    DisclosureGroup("Ended (\(ended.count))") {
+                        ForEach(ended, id: \.term.id) { WarrantyRow(status: $0) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func manualsSection(_ v: Vehicle, _ profile: FactoryProfile) -> some View {
+        Section("Manuals & Guides") {
+            ForEach(profile.manuals(for: v)) { m in
+                ManualRow(manual: m, vehicle: v, matchesVIN: profile.manual(forVIN: v.vin) == m, downloads: downloads) {
+                    previewURL = $0.previewFile()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func expirySection(_ v: Vehicle) -> some View {
+        let expiring = v.documentsToWatch.filter { $0.expiryDate != nil }.sorted { $0.expiryDate! < $1.expiryDate! }
+        if !expiring.isEmpty {
+            Section("Document Expiry") {
+                ForEach(expiring) { d in
+                    HStack {
+                        Image(systemName: d.type.symbol).foregroundStyle(.tint).frame(width: 28)
+                        Text(d.title.isEmpty ? d.type.label : d.title)
+                        Spacer()
+                        let exp = d.expiryDate!
+                        Text(exp < .now ? "Expired" : Fmt.date(exp))
+                            .font(.caption).foregroundStyle(exp < .now ? .red : .secondary)
+                    }
+                }
             }
         }
     }

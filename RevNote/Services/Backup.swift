@@ -52,6 +52,8 @@ struct BackupFile: Codable {
         var services: [ServiceDTO]; var fuel: [FuelDTO]; var expenses: [ExpenseDTO]; var schedules: [ScheduleDTO]
         var documents: [DocumentDTO]; var odometerReadings: [OdometerDTO]
         var trim: String?; var factoryProfileID: String?; var inServiceDate: Date?; var severeService: Bool?; var registrationExpires: Date?; var purchaseOdometer: Double?
+        var extendedWarrantyYears: Int?; var extendedWarrantyMiles: Double?; var extendedWarrantyNotes: String?
+        var extendedWarrantyDeductible: Double?; var extendedWarrantyStart: Date?; var extendedWarrantyStartMiles: Double?
         var appointments: [AppointmentDTO]?
     }
     struct PartDTO: Codable {
@@ -109,6 +111,8 @@ enum BackupService {
                     },
                     odometerReadings: (v.odometerReadings ?? []).map { .init(date: $0.date, value: $0.value, source: $0.source) },
                     trim: v.trim, factoryProfileID: v.factoryProfileID, inServiceDate: v.inServiceDate, severeService: v.severeService, registrationExpires: v.registrationExpires, purchaseOdometer: v.purchaseOdometer,
+                    extendedWarrantyYears: v.extendedWarrantyYears, extendedWarrantyMiles: v.extendedWarrantyMiles, extendedWarrantyNotes: v.extendedWarrantyNotes,
+                    extendedWarrantyDeductible: v.extendedWarrantyDeductible, extendedWarrantyStart: v.extendedWarrantyStart, extendedWarrantyStartMiles: v.extendedWarrantyStartMiles,
                     appointments: v.allAppointments.map { a in
                         .init(id: a.id, date: a.date, title: a.title, category: a.categoryRaw, shop: a.shop, address: a.address,
                               phone: a.phone, notes: a.notes, remindMinutesBefore: a.remindMinutesBefore, notify: a.notify,
@@ -172,6 +176,8 @@ enum BackupService {
             v.specNotes = dto.specNotes; v.createdAt = dto.createdAt
             v.trim = dto.trim ?? ""; v.factoryProfileID = dto.factoryProfileID ?? ""
             v.inServiceDate = dto.inServiceDate; v.severeService = dto.severeService ?? false; v.registrationExpires = dto.registrationExpires; v.purchaseOdometer = dto.purchaseOdometer ?? 0
+            v.extendedWarrantyYears = dto.extendedWarrantyYears ?? 0; v.extendedWarrantyMiles = dto.extendedWarrantyMiles ?? 0; v.extendedWarrantyNotes = dto.extendedWarrantyNotes ?? ""
+            v.extendedWarrantyDeductible = dto.extendedWarrantyDeductible; v.extendedWarrantyStart = dto.extendedWarrantyStart; v.extendedWarrantyStartMiles = dto.extendedWarrantyStartMiles ?? 0
             context.insert(v)
             for a in dto.appointments ?? [] {
                 let ap = Appointment(date: a.date)

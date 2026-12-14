@@ -57,12 +57,12 @@ final class NotificationManager {
         }
         // Warranty coverage ending by date: 60 days ahead.
         for v in vehicles where !v.isRetired {
-            for term in FactoryCatalog.profile(for: v)?.warranties ?? [] {
+            for term in v.warrantyTerms {
                 let st = WarrantyStatus(term: term, vehicle: v)
                 guard let end = st.endDate, end > now, !st.isExpired else { continue }
                 let id = "warranty-\(v.id)-\(term.name)"
-                add(id: id, title: "\(term.name) warranty ends soon",
-                    body: "\(v.displayName): coverage ends \(Fmt.date(end))\(term.miles > 0 ? " or at " + Fmt.number(term.miles) + " mi" : ""). Get any issues checked before then.",
+                add(id: id, title: "\(term.shortName) warranty ends soon",
+                    body: "\(v.displayName): coverage ends \(Fmt.date(end))\(st.endMiles.map { " or at " + Fmt.number($0) + " mi" } ?? ""). Get any issues checked before then.",
                     ideal: cal.date(byAdding: .day, value: -60, to: end) ?? end, key: "\(id)-\(Int(end.timeIntervalSince1970))")
             }
         }
@@ -81,7 +81,7 @@ final class NotificationManager {
                 body: "\(s.vehicle?.displayName ?? "Your vehicle") is due on \(Fmt.date(due)).",
                 ideal: cal.date(byAdding: .day, value: -7, to: due) ?? due, key: "\(id)-\(Int(due.timeIntervalSince1970))")
         }
-        for d in documents where d.remindBeforeExpiry && d.type != .registration {
+        for d in documents where d.remindBeforeExpiry && d.type != .registration && !d.isReplacedInsurance {
             guard let exp = d.expiryDate, exp > now else { continue }
             let name = d.type == .insurance ? (d.insurer.isEmpty ? "Insurance card" : "\(d.insurer) insurance card") : d.title
             let id = "doc-\(d.id)"
@@ -138,13 +138,15 @@ final class NotificationManager {
     /// Call after an odometer change. Alerts once per due mileage target.
     func checkMileage(for vehicle: Vehicle) {
         // Mileage-limited warranty coverage: one alert within 1,000 miles of the limit.
-        for term in FactoryCatalog.profile(for: vehicle)?.warranties ?? [] where term.miles > 0 {
-            let key = "warrantyMileAlert-\(vehicle.id)-\(term.name)"
-            if vehicle.odometer >= term.miles - 1_000, vehicle.odometer < term.miles, !UserDefaults.standard.bool(forKey: key) {
+        for term in vehicle.warrantyTerms {
+            let st = WarrantyStatus(term: term, vehicle: vehicle)
+            guard let limit = st.endMiles, !st.isExpired else { continue }
+            let key = "warrantyMileAlert-\(vehicle.id)-\(term.name)-\(Int(limit))"
+            if vehicle.odometer >= limit - 1_000, !UserDefaults.standard.bool(forKey: key) {
                 UserDefaults.standard.set(true, forKey: key)
                 let content = UNMutableNotificationContent()
-                content.title = "\(term.name) warranty: \(Fmt.number(term.miles - vehicle.odometer)) mi left"
-                content.body = "\(vehicle.displayName) is at \(Fmt.distance(vehicle.odometer, vehicle.distanceUnit)). Coverage ends at \(Fmt.number(term.miles)) mi."
+                content.title = "\(term.shortName) warranty: \(Fmt.number(limit - vehicle.odometer)) mi left"
+                content.body = "\(vehicle.displayName) is at \(Fmt.distance(vehicle.odometer, vehicle.distanceUnit)). Coverage ends at \(Fmt.number(limit)) mi."
                 content.sound = .default
                 center.add(UNNotificationRequest(identifier: key, content: content,
                                                  trigger: UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)))

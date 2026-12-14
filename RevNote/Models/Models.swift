@@ -39,6 +39,17 @@ final class Vehicle {
     var factoryProfileID: String = ""
     /// Warranty start ("in-service") date. Falls back to the purchase date.
     var inServiceDate: Date?
+    /// Extended warranty (service contract), counted from the in-service date. 0 = no limit of that kind;
+    /// both 0 = no extended warranty. Miles count from extendedWarrantyStartMiles.
+    var extendedWarrantyYears: Int = 0
+    var extendedWarrantyMiles: Double = 0
+    /// Provider, contract number, phone.
+    var extendedWarrantyNotes: String = ""
+    /// nil = not recorded; 0 = no deductible.
+    var extendedWarrantyDeductible: Double?
+    /// Set when the plan counts from the day it was bought instead of from when the vehicle was new.
+    var extendedWarrantyStart: Date?
+    var extendedWarrantyStartMiles: Double = 0
     /// Off-road, towing or other severe use: adds the factory's severe-condition items.
     var severeService: Bool = false
 
@@ -85,6 +96,17 @@ final class Vehicle {
     var allDocuments: [VehicleDocument] { documents ?? [] }
     var allAppointments: [Appointment] { appointments ?? [] }
     var warrantyStart: Date? { inServiceDate ?? purchaseDate }
+    var extendedWarranty: WarrantyTerm? {
+        guard extendedWarrantyYears > 0 || extendedWarrantyMiles > 0 else { return nil }
+        return WarrantyTerm(name: "Extended warranty", years: extendedWarrantyYears, miles: extendedWarrantyMiles,
+                            covers: extendedWarrantyNotes.isEmpty ? "See your contract for what's covered." : extendedWarrantyNotes,
+                            startDate: extendedWarrantyStart, startMiles: extendedWarrantyStartMiles,
+                            deductible: extendedWarrantyDeductible.map { $0 > 0 ? "\(Fmt.money($0, currencyCode)) deductible" : "No deductible" })
+    }
+    /// All coverage to track: the extended warranty first, then the factory's.
+    var warrantyTerms: [WarrantyTerm] {
+        [extendedWarranty].compactMap { $0 } + (FactoryCatalog.profile(for: self)?.warranties ?? [])
+    }
 
     /// Raises the odometer if the new reading is higher and records history.
     /// Miles (or km) driven since you bought it, when the purchase mileage is known.
@@ -411,4 +433,29 @@ enum AppSchema {
         Part.self, PartUsage.self, MaintenanceSchedule.self, VehicleDocument.self,
         Attachment.self, OdometerReading.self, Appointment.self,
     ]
+}
+
+// MARK: - Current and past insurance
+
+extension Vehicle {
+    /// Insurance cards, the policy that starts latest first.
+    var insuranceCards: [VehicleDocument] {
+        allDocuments.filter { $0.type == .insurance }.sorted { $0.insuranceStart > $1.insuranceStart }
+    }
+    /// Documents whose expiration still matters: a replaced insurance card's doesn't.
+    var documentsToWatch: [VehicleDocument] { allDocuments.filter { !$0.isReplacedInsurance } }
+}
+
+extension VehicleDocument {
+    var insuranceStart: Date { effectiveDate ?? createdAt }
+    /// True once the vehicle has a card for a policy that starts later, so this one's expiration needs no alert.
+    var isReplacedInsurance: Bool {
+        guard type == .insurance, let newest = vehicle?.insuranceCards.first else { return false }
+        return newest.id != id && newest.insuranceStart > insuranceStart
+    }
+    /// Replaced, and the newer policy has already started.
+    var isPastInsurance: Bool {
+        guard type == .insurance, let cards = vehicle?.insuranceCards else { return false }
+        return cards.contains { $0.insuranceStart > insuranceStart && $0.insuranceStart <= .now }
+    }
 }

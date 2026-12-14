@@ -426,7 +426,7 @@ struct TelltaleStrip: View {
             schedules.filter { cats.contains($0.category) }.map { rank($0.status) }.max() ?? -1
         }
         let soon = Calendar.current.date(byAdding: .day, value: 30, to: .now) ?? .now
-        let expiries = vehicles.flatMap(\.allDocuments).filter { $0.type != .registration }.compactMap(\.expiryDate)
+        let expiries = vehicles.flatMap(\.documentsToWatch).filter { $0.type != .registration }.compactMap(\.expiryDate)
             + vehicles.compactMap(\.registrationExpiry)
         let docLevel = expiries.map { $0 < .now ? 2 : $0 < soon ? 1 : 0 }.max() ?? -1
         let covered: Set<ServiceCategory> = [.oilChange, .tires, .alignment, .brakes, .brakeFluid, .battery, .inspection]

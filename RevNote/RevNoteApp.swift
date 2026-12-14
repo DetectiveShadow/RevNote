@@ -24,6 +24,8 @@ struct RevNoteApp: App {
         DefaultPresets.installIfNeeded(context)
         OwnerUpdates.applyRubiconPurchase(context)
         OwnerUpdates.refineScheduleCategories(context)
+        OwnerUpdates.applyMissingFactoryPlans(context)
+        OwnerUpdates.applyExtendedWarrantyArgument(args, context)
     }
 
     /// iCloud sync when the app has the CloudKit entitlement and a signed-in account;
@@ -115,6 +117,7 @@ struct RootView: View {
             }
             if phase == .active { NotificationManager.shared.rescheduleAll(context) }
         }
+        .task { await OwnerUpdates.downloadRAV4Guides(context) }
         .task {
             if ProcessInfo.processInfo.arguments.contains("-skipLock") || !lockEnabled { lock.isLocked = false }
             else if lockEnabled { lock.isLocked = true; await lock.unlock() }

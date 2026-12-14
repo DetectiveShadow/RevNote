@@ -231,7 +231,8 @@ struct FactoryPlanView: View {
                     DatePicker("In-service date", selection: Binding(
                         get: { vehicle.warrantyStart ?? .now }, set: { vehicle.inServiceDate = $0 }), displayedComponents: .date)
                 }
-                ForEach(profile.warranties) { w in WarrantyRow(status: WarrantyStatus(term: w, vehicle: vehicle)) }
+                ForEach(vehicle.warrantyTerms) { w in WarrantyRow(status: WarrantyStatus(term: w, vehicle: vehicle)) }
+                ExtendedWarrantyButton(vehicle: vehicle)
             } header: {
                 Text("Warranty")
             } footer: {
@@ -311,6 +312,7 @@ struct WarrantyRow: View {
             HStack {
                 Text(status.remainingText).font(.caption).foregroundStyle(status.isExpired || status.isEndingSoon ? color : .secondary)
                 Spacer()
+                if let d = status.term.deductible { Text(d).font(.caption.weight(.medium)).foregroundStyle(.secondary) }
             }
             Text(status.term.covers + (status.term.note.isEmpty ? "" : " " + status.term.note))
                 .font(.caption2).foregroundStyle(.secondary)
@@ -450,7 +452,7 @@ struct FactoryPlanLink: View {
         let next = profile.milestones(severe: vehicle.severeService).first { $0.miles > vehicle.odometer }
         var parts = [vehicle.displayName]
         if let n = next { parts.append("next at \(Fmt.number(n.miles)) mi") }
-        let soon = profile.warranties.map { WarrantyStatus(term: $0, vehicle: vehicle) }.filter(\.isEndingSoon)
+        let soon = vehicle.warrantyTerms.map { WarrantyStatus(term: $0, vehicle: vehicle) }.filter(\.isEndingSoon)
         if let w = soon.first { parts.append("\(w.term.name) ending soon") }
         return parts.joined(separator: " · ")
     }
